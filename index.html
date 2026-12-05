@@ -30,7 +30,7 @@
     }
     canvas { display: block; width: 100%; height: 100%; }
 
-    /* Moneda limpia sin emojis problemáticos */
+    /* Moneda CSS limpia */
     .coin-dot {
       display: inline-block;
       width: 11px;
@@ -40,7 +40,7 @@
       box-shadow: 0 0 8px rgba(255, 183, 3, 0.65);
       vertical-align: middle;
       margin-right: 5px;
-      margin-top: -2px;
+      margin-top: -1px;
     }
 
     /* HUD */
@@ -285,19 +285,16 @@
   </div>
 
   <script>
-    // --- FIREBASE CONFIG ---
     const DB_URL = "https://rebote-7e4f3-default-rtdb.firebaseio.com";
 
-    // --- TRANSLATIONS (ENGLISH DEFAULT + SPANISH OPTION) ---
-    const I18N = {
+    const TEXTS = {
       en: {
-        htmlLang: "en",
         hudScore: "Score",
         menuSubtitle: "Bounce from platform to platform and climb as high as you can",
         menuBest: "Best score",
         play: "PLAY",
-        colorsLabel: "COLORS",
-        achievementsLabel: "ACHIEVEMENTS",
+        colors: "COLORS",
+        achievements: "ACHIEVEMENTS",
         shopTitle: "Colors",
         shopSubtitle: "Unlock styles for your ball and its trail",
         back: "BACK",
@@ -319,8 +316,6 @@
         menu: "MENU",
         equipped: "Equipped",
         equip: "Equip",
-        unlockedTag: "UNLOCKED",
-        lockedTag: "LOCKED",
         skins: {
           cyan: { name: "Neon Cyan", desc: "Balanced classic style" },
           pink: { name: "Electric Pink", desc: "Vibrant neon pink trail" },
@@ -335,13 +330,12 @@
         }
       },
       es: {
-        htmlLang: "es",
         hudScore: "Puntos",
         menuSubtitle: "Salta de plataforma en plataforma y llega lo más alto posible",
         menuBest: "Mejor marca",
         play: "JUGAR",
-        colorsLabel: "COLORES",
-        achievementsLabel: "LOGROS",
+        colors: "COLORES",
+        achievements: "LOGROS",
         shopTitle: "Colores",
         shopSubtitle: "Desbloquea estilos para tu bola y su estela",
         back: "VOLVER",
@@ -363,8 +357,6 @@
         menu: "MENÚ",
         equipped: "Equipado",
         equip: "Equipar",
-        unlockedTag: "COMPLETADO",
-        lockedTag: "BLOQUEADO",
         skins: {
           cyan: { name: "Cian Neón", desc: "Estilo clásico equilibrado" },
           pink: { name: "Rosa Eléctrico", desc: "Estela vibrante en rosa neón" },
@@ -380,7 +372,6 @@
       }
     };
 
-    // --- DEFAULT COLOR CATALOG ---
     const SKINS = [
       { id: "cyan", price: 0, color: "#00f0ff", glow: "rgba(0, 240, 255, 0.55)" },
       { id: "pink", price: 50, color: "#ff2e93", glow: "rgba(255, 46, 147, 0.6)" },
@@ -388,7 +379,6 @@
       { id: "gold", price: 200, color: "#ffd700", glow: "rgba(255, 215, 0, 0.6)" }
     ];
 
-    // --- ACHIEVEMENTS ---
     const ACHIEVEMENTS = [
       { id: "jumps_25", target: 25, type: "jumps", reward: 25 },
       { id: "jumps_150", target: 150, type: "jumps", reward: 60 },
@@ -396,8 +386,7 @@
       { id: "score_1500", target: 1500, type: "bestScore", reward: 120 }
     ];
 
-    // --- PERSISTENT STATE ---
-    let saveData = JSON.parse(localStorage.getItem("bounce_arcade_save")) || {
+    let saveData = JSON.parse(localStorage.getItem("bounce_arcade_v21")) || {
       lang: "en",
       coins: 0,
       bestScore: 0,
@@ -406,53 +395,59 @@
       equippedSkin: "cyan",
       claimedAchievements: []
     };
-    if (!I18N[saveData.lang]) saveData.lang = "en";
+    if (!TEXTS[saveData.lang]) saveData.lang = "en";
 
-    function t() {
-      return I18N[saveData.lang] || I18N.en;
+    function tr() {
+      return TEXTS[saveData.lang] || TEXTS.en;
+    }
+
+    function setText(id, value) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.textContent = typeof value === "string" || typeof value === "number" ? String(value) : "";
     }
 
     function persist() {
-      localStorage.setItem("bounce_arcade_save", JSON.stringify(saveData));
+      localStorage.setItem("bounce_arcade_v21", JSON.stringify(saveData));
       updateCounters();
     }
 
     function updateCounters() {
-      document.getElementById("hud-coins").textContent = saveData.coins;
-      document.getElementById("menu-coins").textContent = saveData.coins;
-      document.getElementById("menu-best").textContent = saveData.bestScore;
+      setText("hud-coins", saveData.coins);
+      setText("menu-coins", saveData.coins);
+      setText("menu-best", saveData.bestScore);
     }
 
     function applyLanguage() {
-      const tr = t();
-      document.documentElement.lang = tr.htmlLang;
+      const d = tr();
+      document.documentElement.lang = saveData.lang;
       document.getElementById("btn-lang-en").classList.toggle("active", saveData.lang === "en");
       document.getElementById("btn-lang-es").classList.toggle("active", saveData.lang === "es");
 
-      document.getElementById("hud-score-label").textContent = tr.hudScore;
-      document.getElementById("menu-subtitle").textContent = tr.menuSubtitle;
-      document.getElementById("menu-best-label").textContent = tr.menuBest;
-      document.getElementById("btn-play").textContent = tr.play;
-      document.getElementById("btn-shop-label").textContent = tr.colorsLabel;
-      document.getElementById("btn-achievements").textContent = tr.achievementsLabel;
+      setText("hud-score-label", d.hudScore);
+      setText("menu-subtitle", d.menuSubtitle);
+      setText("menu-best-label", d.menuBest);
+      setText("btn-play", d.play);
+      setText("btn-shop-label", d.colors);
+      setText("btn-achievements", d.achievements);
       updateCounters();
 
-      document.getElementById("shop-title").textContent = tr.shopTitle;
-      document.getElementById("shop-subtitle").textContent = tr.shopSubtitle;
-      document.getElementById("btn-shop-back").textContent = tr.back;
+      setText("shop-title", d.shopTitle);
+      setText("shop-subtitle", d.shopSubtitle);
+      setText("btn-shop-back", d.back);
 
-      document.getElementById("ach-title").textContent = tr.achTitle;
-      document.getElementById("ach-subtitle").textContent = tr.achSubtitle;
-      document.getElementById("btn-ach-back").textContent = tr.back;
+      setText("ach-title", d.achTitle);
+      setText("ach-subtitle", d.achSubtitle);
+      setText("btn-ach-back", d.back);
 
-      document.getElementById("go-title").textContent = tr.goTitle;
-      document.getElementById("go-score-label").textContent = tr.goScore;
-      document.getElementById("go-best-label").textContent = tr.goBest;
-      document.getElementById("player-name").placeholder = tr.namePlaceholder;
-      document.getElementById("btn-save-score").textContent = tr.save;
-      document.getElementById("lb-title").textContent = tr.lbTitle;
-      document.getElementById("btn-play-again").textContent = tr.playAgain;
-      document.getElementById("btn-go-menu").textContent = tr.menu;
+      setText("go-title", d.goTitle);
+      setText("go-score-label", d.goScore);
+      setText("go-best-label", d.goBest);
+      document.getElementById("player-name").placeholder = d.namePlaceholder;
+      setText("btn-save-score", d.save);
+      setText("lb-title", d.lbTitle);
+      setText("btn-play-again", d.playAgain);
+      setText("btn-go-menu", d.menu);
 
       if (!document.getElementById("screen-shop").classList.contains("hidden")) openShop();
       if (!document.getElementById("screen-achievements").classList.contains("hidden")) openAchievements();
@@ -460,13 +455,12 @@
     }
 
     function setLanguage(lang) {
-      if (!I18N[lang]) return;
+      if (!TEXTS[lang]) return;
       saveData.lang = lang;
       persist();
       applyLanguage();
     }
 
-    // --- LIGHTWEIGHT SYNTH AUDIO ---
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     function playTone(freq, type = "sine", duration = 0.09, vol = 0.08) {
       if (audioCtx.state === "suspended") audioCtx.resume();
@@ -482,7 +476,6 @@
       osc.stop(audioCtx.currentTime + duration);
     }
 
-    // --- CANVAS & PHYSICS ---
     const canvas = document.getElementById("canvas");
     const ctx = canvas.getContext("2d");
     const wrapper = document.getElementById("game-wrapper");
@@ -566,7 +559,7 @@
 
     function initGame() {
       score = 0;
-      document.getElementById("hud-score").textContent = "0";
+      setText("hud-score", "0");
       platforms = [];
       particles = [];
       trail = [];
@@ -653,7 +646,7 @@
         const climb = cameraThreshold - player.y;
         player.y = cameraThreshold;
         score += Math.floor(climb * 0.25);
-        document.getElementById("hud-score").textContent = score;
+        setText("hud-score", score);
 
         for (const p of platforms) p.y += climb;
         for (const t of trail) t.y += climb;
@@ -730,30 +723,29 @@
       checkAchievements();
       persist();
 
-      document.getElementById("go-score").textContent = score;
-      document.getElementById("go-best").textContent = saveData.bestScore;
-      document.getElementById("btn-save-score").disabled = score <= 0;
-      document.getElementById("btn-save-score").textContent = t().save;
+      setText("go-score", score);
+      setText("go-best", saveData.bestScore);
+      const saveBtn = document.getElementById("btn-save-score");
+      saveBtn.disabled = score <= 0;
+      setText("btn-save-score", tr().save);
 
       showScreen("screen-gameover");
       loadLeaderboard();
     }
 
-    // --- NAVIGATION ---
     function showScreen(id) {
       document.querySelectorAll(".overlay").forEach(el => el.classList.add("hidden"));
       if (id) document.getElementById(id).classList.remove("hidden");
     }
 
-    // --- COLOR SHOP ---
     function openShop() {
-      const tr = t();
+      const d = tr();
       const list = document.getElementById("shop-list");
       list.innerHTML = "";
       SKINS.forEach(skin => {
         const unlocked = saveData.unlockedSkins.includes(skin.id);
         const equipped = saveData.equippedSkin === skin.id;
-        const meta = tr.skins[skin.id];
+        const meta = d.skins[skin.id];
 
         const card = document.createElement("div");
         card.className = "card";
@@ -777,11 +769,14 @@
         const btn = document.createElement("button");
         btn.className = `btn btn-small ${equipped ? "btn-secondary" : "btn-primary"}`;
         if (equipped) {
-          btn.textContent = tr.equipped;
+          btn.textContent = d.equipped;
         } else if (unlocked) {
-          btn.textContent = tr.equip;
+          btn.textContent = d.equip;
         } else {
-          btn.innerHTML = `<span class="coin-dot"></span>${skin.price}`;
+          const dot = document.createElement("span");
+          dot.className = "coin-dot";
+          btn.appendChild(dot);
+          btn.appendChild(document.createTextNode(String(skin.price)));
         }
 
         btn.onclick = () => {
@@ -808,7 +803,6 @@
       showScreen("screen-shop");
     }
 
-    // --- ACHIEVEMENTS ---
     function checkAchievements() {
       ACHIEVEMENTS.forEach(ach => {
         if (saveData.claimedAchievements.includes(ach.id)) return;
@@ -821,7 +815,7 @@
     }
 
     function openAchievements() {
-      const tr = t();
+      const d = tr();
       checkAchievements();
       persist();
       const list = document.getElementById("achievements-list");
@@ -829,7 +823,7 @@
       ACHIEVEMENTS.forEach(ach => {
         const done = saveData.claimedAchievements.includes(ach.id);
         const current = Math.min(ach.target, saveData[ach.type] || 0);
-        const meta = tr.achievements[ach.id];
+        const meta = d.achievements[ach.id];
 
         const card = document.createElement("div");
         card.className = "card";
@@ -848,7 +842,11 @@
         const reward = document.createElement("div");
         reward.className = "pill";
         reward.style.fontSize = "12px";
-        reward.innerHTML = `+${ach.reward}&nbsp;<span class="coin-dot" style="margin-right:0; margin-left:2px;"></span>`;
+        reward.appendChild(document.createTextNode(`+${ach.reward} `));
+        const dot = document.createElement("span");
+        dot.className = "coin-dot";
+        dot.style.marginRight = "0";
+        reward.appendChild(dot);
 
         card.appendChild(info);
         card.appendChild(reward);
@@ -857,16 +855,15 @@
       showScreen("screen-achievements");
     }
 
-    // --- FIREBASE LEADERBOARD ---
     async function loadLeaderboard() {
-      const tr = t();
+      const d = tr();
       const box = document.getElementById("leaderboard-list");
-      box.textContent = tr.loading;
+      box.textContent = d.loading;
       try {
         const res = await fetch(`${DB_URL}/records.json?orderBy="puntos"&limitToLast=5`);
         const data = await res.json();
         if (!data) {
-          box.textContent = tr.noRecords;
+          box.textContent = d.noRecords;
           return;
         }
         const entries = Object.values(data)
@@ -876,17 +873,17 @@
 
         box.innerHTML = entries.map((r, idx) => `
           <div class="rank-row">
-            <span>#${idx + 1} ${escapeHtml(r.nombre || tr.defaultPlayer)}</span>
+            <span>#${idx + 1} ${escapeHtml(r.nombre || d.defaultPlayer)}</span>
             <strong>${r.puntos}</strong>
           </div>
         `).join("");
       } catch (e) {
-        box.textContent = tr.offline;
+        box.textContent = d.offline;
       }
     }
 
     async function submitScore() {
-      const tr = t();
+      const d = tr();
       const input = document.getElementById("player-name");
       const btn = document.getElementById("btn-save-score");
       const nombre = (input.value || "").trim().slice(0, 14);
@@ -900,11 +897,11 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ nombre, puntos: score, fecha: Date.now() })
         });
-        btn.textContent = tr.saved;
+        btn.textContent = d.saved;
         loadLeaderboard();
       } catch (e) {
         btn.disabled = false;
-        btn.textContent = tr.retry;
+        btn.textContent = d.retry;
       }
     }
 
@@ -915,5 +912,4 @@
     applyLanguage();
   </script>
 </body>
-</html>
 </html>
