@@ -30,7 +30,6 @@
     }
     canvas { display: block; width: 100%; height: 100%; }
 
-    /* Clean CSS coin icon */
     .coin-icon {
       display: inline-block;
       width: 12px;
@@ -43,7 +42,6 @@
       flex-shrink: 0;
     }
 
-    /* HUD */
     #hud {
       position: absolute;
       top: 14px;
@@ -67,7 +65,6 @@
       align-items: center;
     }
 
-    /* Overlays */
     .overlay {
       position: absolute;
       inset: 0;
@@ -128,7 +125,6 @@
       width: auto;
     }
 
-    /* Lists */
     .panel-list {
       width: 100%;
       max-height: 360px;
@@ -146,20 +142,20 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
       text-align: left;
     }
     .skin-preview {
       width: 28px;
       height: 28px;
       border-radius: 50%;
-      margin-right: 12px;
+      margin-right: 4px;
       flex-shrink: 0;
     }
-    .card-info { flex: 1; }
-    .card-title { font-weight: 700; font-size: 14px; }
+    .card-info { flex: 1; min-width: 0; }
+    .card-title { font-weight: 700; font-size: 14px; color: #fff; }
     .card-desc { font-size: 12px; color: #9aa7c7; margin-top: 2px; }
 
-    /* Record form & Leaderboard */
     .record-form {
       display: flex;
       gap: 8px;
@@ -264,30 +260,47 @@
     ];
 
     const ACHIEVEMENTS = [
-      { id: "jumps_25", title: "First bounces", desc: "Bounce 25 times in total", target: 25, type: "jumps", reward: 25 },
-      { id: "jumps_150", title: "Unstoppable", desc: "Bounce 150 times in total", target: 150, type: "jumps", reward: 60 },
+      { id: "jumps_25", title: "First bounces", desc: "Bounce 25 times in total", target: 25, type: "totalJumps", reward: 25 },
+      { id: "jumps_150", title: "Unstoppable", desc: "Bounce 150 times in total", target: 150, type: "totalJumps", reward: 60 },
       { id: "score_500", title: "Getting high", desc: "Reach 500 points in one run", target: 500, type: "bestScore", reward: 50 },
       { id: "score_1500", title: "In the clouds", desc: "Reach 1500 points in one run", target: 1500, type: "bestScore", reward: 120 }
     ];
 
-    let saveData = JSON.parse(localStorage.getItem("bounce_arcade_en_save")) || {
-      coins: 0,
-      bestScore: 0,
-      totalJumps: 0,
-      unlockedSkins: ["cyan"],
-      equippedSkin: "cyan",
-      claimedAchievements: []
-    };
+    function loadSave() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem("bounce_arcade_clean_v1"));
+        if (!parsed || typeof parsed !== "object") throw new Error("invalid");
+        return {
+          coins: Number(parsed.coins) || 0,
+          bestScore: Number(parsed.bestScore) || 0,
+          totalJumps: Number(parsed.totalJumps) || 0,
+          unlockedSkins: Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length ? parsed.unlockedSkins : ["cyan"],
+          equippedSkin: typeof parsed.equippedSkin === "string" ? parsed.equippedSkin : "cyan",
+          claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : []
+        };
+      } catch (_) {
+        return {
+          coins: 0,
+          bestScore: 0,
+          totalJumps: 0,
+          unlockedSkins: ["cyan"],
+          equippedSkin: "cyan",
+          claimedAchievements: []
+        };
+      }
+    }
+
+    let saveData = loadSave();
 
     function persist() {
-      localStorage.setItem("bounce_arcade_en_save", JSON.stringify(saveData));
+      localStorage.setItem("bounce_arcade_clean_v1", JSON.stringify(saveData));
       updateCounters();
     }
 
     function updateCounters() {
-      document.getElementById("hud-coins").textContent = String(saveData.coins || 0);
-      document.getElementById("menu-coins").textContent = String(saveData.coins || 0);
-      document.getElementById("menu-best").textContent = String(saveData.bestScore || 0);
+      document.getElementById("hud-coins").textContent = String(saveData.coins);
+      document.getElementById("menu-coins").textContent = String(saveData.coins);
+      document.getElementById("menu-best").textContent = String(saveData.bestScore);
     }
 
     const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -633,7 +646,7 @@
     function checkAchievements() {
       ACHIEVEMENTS.forEach(ach => {
         if (saveData.claimedAchievements.includes(ach.id)) return;
-        const current = saveData[ach.type] || 0;
+        const current = Number(saveData[ach.type]) || 0;
         if (current >= ach.target) {
           saveData.claimedAchievements.push(ach.id);
           saveData.coins += ach.reward;
@@ -646,28 +659,33 @@
       persist();
       const list = document.getElementById("achievements-list");
       list.innerHTML = "";
+
       ACHIEVEMENTS.forEach(ach => {
         const done = saveData.claimedAchievements.includes(ach.id);
-        const current = Math.min(ach.target, saveData[ach.type] || 0);
+        const rawCurrent = Number(saveData[ach.type]) || 0;
+        const current = Math.min(ach.target, rawCurrent);
 
         const card = document.createElement("div");
         card.className = "card";
 
         const info = document.createElement("div");
         info.className = "card-info";
+
         const title = document.createElement("div");
         title.className = "card-title";
         title.textContent = `${done ? "[DONE]" : "[LOCKED]"} ${ach.title}`;
+
         const desc = document.createElement("div");
         desc.className = "card-desc";
         desc.textContent = `${ach.desc} (${current}/${ach.target})`;
+
         info.appendChild(title);
         info.appendChild(desc);
 
         const reward = document.createElement("div");
         reward.className = "pill";
         reward.style.fontSize = "12px";
-        reward.appendChild(document.createTextNode(`+${ach.reward}`));
+        reward.textContent = `+${ach.reward}`;
         const dot = document.createElement("span");
         dot.className = "coin-icon";
         dot.style.marginRight = "0";
@@ -677,6 +695,7 @@
         card.appendChild(reward);
         list.appendChild(card);
       });
+
       showScreen("screen-achievements");
     }
 
