@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Bounce Arcade</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body {
+      background: #090b14;
+      color: #f4f7ff;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      max-width: 420px;
+      height: 100vh;
+      max-height: 760px;
+      background: linear-gradient(180deg, #0d1224 0%, #151b33 100%);
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* HUD */
+    #hud {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+      z-index: 5;
+    }
+    .pill {
+      background: rgba(13, 18, 36, 0.75);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      backdrop-filter: blur(6px);
+    }
+
+    /* Pantallas superpuestas */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(9, 11, 20, 0.88);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 10;
+    }
+    .hidden { display: none !important; }
+
+    h1 {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #00f0ff, #ff2e93);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    h2 { font-size: 22px; margin-bottom: 12px; color: #fff; }
+    p.sub { color: #9aa7c7; font-size: 14px; margin-bottom: 20px; }
+
+    .btn {
+      width: 100%;
+      max-width: 260px;
+      padding: 13px 20px;
+      margin: 6px 0;
+      border: none;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s, filter 0.15s;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, #00f0ff, #0088ff);
+      color: #050811;
+      box-shadow: 0 6px 20px rgba(0, 240, 255, 0.35);
+    }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f7ff;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    .btn-small {
+      padding: 8px 14px;
+      font-size: 13px;
+      max-width: none;
+      width: auto;
+    }
+
+    /* Listas Tienda / Logros / Ranking */
+    .panel-list {
+      width: 100%;
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+    }
+    .skin-preview {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+    .card-info { flex: 1; }
+    .card-title { font-weight: 700; font-size: 14px; }
+    .card-desc { font-size: 12px; color: #9aa7c7; margin-top: 2px; }
+
+    /* Input récord */
+    .record-form {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 280px;
+      margin: 10px 0 14px;
+    }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    .ranking-box {
+      width: 100%;
+      max-width: 280px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+    .rank-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .rank-row:last-child { border-bottom: none; }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="hud">
+      <div class="pill">Puntos: <span id="hud-score">0</span></div>
+      <div class="pill">🪙 <span id="hud-coins">0</span></div>
+    </div>
+
+    <canvas id="canvas"></canvas>
+
+    <!-- MENÚ PRINCIPAL -->
+    <div id="screen-menu" class="overlay">
+      <h1>BOUNCE ARCADE</h1>
+      <p class="sub">Salta de plataforma en plataforma y llega lo más alto posible</p>
+      <div class="pill" style="margin-bottom: 18px;">Mejor marca: <span id="menu-best">0</span></div>
+      <button class="btn btn-primary" onclick="startGame()">JUGAR</button>
+      <button class="btn btn-secondary" onclick="openShop()">COLORES (<span id="menu-coins">0</span> 🪙)</button>
+      <button class="btn btn-secondary" onclick="openAchievements()">LOGROS</button>
+    </div>
+
+    <!-- TIENDA DE COLORES -->
+    <div id="screen-shop" class="overlay hidden">
+      <h2>Colores</h2>
+      <p class="sub">Desbloquea estilos para tu bola y su estela</p>
+      <div id="shop-list" class="panel-list"></div>
+      <button class="btn btn-secondary" onclick="showScreen('screen-menu')">VOLVER</button>
+    </div>
+
+    <!-- LOGROS -->
+    <div id="screen-achievements" class="overlay hidden">
+      <h2>Logros</h2>
+      <p class="sub">Completa retos para ganar monedas</p>
+      <div id="achievements-list" class="panel-list"></div>
+      <button class="btn btn-secondary" onclick="showScreen('screen-menu')">VOLVER</button>
+    </div>
+
+    <!-- GAME OVER -->
+    <div id="screen-gameover" class="overlay hidden">
+      <h2>FIN DE PARTIDA</h2>
+      <p class="sub" style="margin-bottom: 10px;">
+        Puntuación: <strong id="go-score" style="color:#fff;">0</strong> · Récord: <strong id="go-best" style="color:#00f0ff;">0</strong>
+      </p>
+
+      <div id="save-record-box" class="record-form">
+        <input type="text" id="player-name" maxlength="14" placeholder="Tu nombre..." />
+        <button class="btn btn-primary btn-small" id="btn-save-score" onclick="submitScore()">Guardar</button>
+      </div>
+
+      <div class="ranking-box">
+        <div style="font-weight:800; margin-bottom:6px; color:#00f0ff;">TOP 5 MUNDIAL</div>
+        <div id="leaderboard-list">Cargando...</div>
+      </div>
+
+      <button class="btn btn-primary" onclick="startGame()">JUGAR OTRA VEZ</button>
+      <button class="btn btn-secondary" onclick="showScreen('screen-menu')">MENÚ</button>
+    </div>
+  </div>
+
+  <script>
+    // --- CONFIGURACIÓN FIREBASE ---
+    const DB_URL = "https://lauraa-c807e-default-rtdb.firebaseio.com";
+
+    // --- CATÁLOGO DE COLORES DEFAULT ---
+    const SKINS = [
+      { id: "cyan", name: "Cian Neón", desc: "Estilo clásico equilibrado", price: 0, color: "#00f0ff", glow: "rgba(0, 240, 255, 0.55)" },
+      { id: "pink", name: "Rosa Eléctrico", desc: "Estela vibrante en rosa neón", price: 50, color: "#ff2e93", glow: "rgba(255, 46, 147, 0.6)" },
+      { id: "lime", name: "Verde Lima", desc: "Energía ácida de alto contraste", price: 100, color: "#39ff14", glow: "rgba(57, 255, 20, 0.55)" },
+      { id: "gold", name: "Dorado Solar", desc: "Brillo intenso para récords altos", price: 200, color: "#ffd700", glow: "rgba(255, 215, 0, 0.6)" }
+    ];
+
+    // --- LOGROS ---
+    const ACHIEVEMENTS = [
+      { id: "jumps_25", title: "Primeros saltos", desc: "Rebota 25 veces en total", target: 25, type: "jumps", reward: 25 },
+      { id: "jumps_150", title: "Imparable", desc: "Rebota 150 veces en total", target: 150, type: "jumps", reward: 60 },
+      { id: "score_500", title: "A buena altura", desc: "Alcanza 500 puntos en una partida", target: 500, type: "bestScore", reward: 50 },
+      { id: "score_1500", title: "En las nubes", desc: "Alcanza 1500 puntos en una partida", target: 1500, type: "bestScore", reward: 120 }
+    ];
+
+    // --- ESTADO PERSISTENTE ---
+    let saveData = JSON.parse(localStorage.getItem("bounce_arcade_save")) || {
+      coins: 0,
+      bestScore: 0,
+      totalJumps: 0,
+      unlockedSkins: ["cyan"],
+      equippedSkin: "cyan",
+      claimedAchievements: []
+    };
+
+    function persist() {
+      localStorage.setItem("bounce_arcade_save", JSON.stringify(saveData));
+      updateCounters();
+    }
+
+    function updateCounters() {
+      document.getElementById("hud-coins").textContent = saveData.coins;
+      document.getElementById("menu-coins").textContent = saveData.coins;
+      document.getElementById("menu-best").textContent = saveData.bestScore;
+    }
+
+    // --- AUDIO SINTÉTICO LIGERO ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function playTone(freq, type = "sine", duration = 0.09, vol = 0.08) {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration);
+    }
+
+    // --- CANVAS Y FÍSICA ---
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const wrapper = document.getElementById("game-wrapper");
+
+    function resize() {
+      canvas.width = wrapper.clientWidth;
+      canvas.height = wrapper.clientHeight;
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    let playing = false;
+    let score = 0;
+    let lastTime = 0;
+    let platforms = [];
+    let particles = [];
+    let trail = [];
+
+    const player = {
+      x: 200,
+      y: 500,
+      r: 13,
+      vx: 0,
+      vy: 0,
+      speed: 380,
+      jumpForce: -680,
+      gravity: 1350
+    };
+
+    // Controles
+    const keys = { left: false, right: false };
+    let touchTargetX = null;
+
+    window.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = true;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = true;
+    });
+    window.addEventListener("keyup", e => {
+      if (e.key === "ArrowLeft" || e.key === "a" || e.key === "A") keys.left = false;
+      if (e.key === "ArrowRight" || e.key === "d" || e.key === "D") keys.right = false;
+    });
+
+    function handlePointer(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      touchTargetX = clientX - rect.left;
+    }
+    canvas.addEventListener("pointerdown", e => handlePointer(e.clientX));
+    canvas.addEventListener("pointermove", e => { if (e.buttons > 0 || e.pointerType === "touch") handlePointer(e.clientX); });
+    canvas.addEventListener("pointerup", () => { touchTargetX = null; });
+    canvas.addEventListener("pointercancel", () => { touchTargetX = null; });
+
+    function getCurrentSkin() {
+      return SKINS.find(s => s.id === saveData.equippedSkin) || SKINS[0];
+    }
+
+    function spawnParticles(x, y, color) {
+      for (let i = 0; i < 8; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 180,
+          vy: (Math.random() - 0.5) * 180,
+          life: 0.35,
+          color
+        });
+      }
+    }
+
+    function createPlatform(y, forceNormal = false) {
+      const w = 78;
+      const h = 14;
+      const isMoving = !forceNormal && score > 250 && Math.random() < 0.28;
+      return {
+        x: Math.random() * (canvas.width - w),
+        y,
+        w,
+        h,
+        moving: isMoving,
+        dir: Math.random() < 0.5 ? 1 : -1,
+        speed: 90 + Math.min(110, score * 0.04)
+      };
+    }
+
+    function initGame() {
+      score = 0;
+      document.getElementById("hud-score").textContent = "0";
+      platforms = [];
+      particles = [];
+      trail = [];
+
+      // Plataforma inicial segura bajo el jugador
+      platforms.push({ x: canvas.width / 2 - 45, y: canvas.height - 90, w: 90, h: 14, moving: false, dir: 1, speed: 0 });
+      for (let i = 1; i < 9; i++) {
+        platforms.push(createPlatform(canvas.height - 90 - i * 85, i < 3));
+      }
+
+      player.x = canvas.width / 2;
+      player.y = canvas.height - 120;
+      player.vx = 0;
+      player.vy = player.jumpForce;
+    }
+
+    function startGame() {
+      showScreen(null);
+      initGame();
+      playing = true;
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    }
+
+    function loop(now) {
+      if (!playing) return;
+      const dt = Math.min((now - lastTime) / 1000, 0.05);
+      lastTime = now;
+
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    function update(dt) {
+      const skin = getCurrentSkin();
+
+      // Movimiento horizontal
+      if (keys.left) {
+        player.vx = -player.speed;
+      } else if (keys.right) {
+        player.vx = player.speed;
+      } else if (touchTargetX !== null) {
+        const diff = touchTargetX - player.x;
+        player.vx = Math.abs(diff) > 6 ? Math.sign(diff) * player.speed : 0;
+      } else {
+        player.vx = 0;
+      }
+
+      player.x += player.vx * dt;
+      if (player.x < -player.r) player.x = canvas.width + player.r;
+      if (player.x > canvas.width + player.r) player.x = -player.r;
+
+      // Gravedad y desplazamiento vertical
+      player.vy += player.gravity * dt;
+      player.y += player.vy * dt;
+
+      // Estela
+      trail.push({ x: player.x, y: player.y, alpha: 0.6 });
+      if (trail.length > 12) trail.shift();
+      trail.forEach(t => t.alpha -= dt * 2.5);
+
+      // Plataformas móviles
+      for (const p of platforms) {
+        if (p.moving) {
+          p.x += p.dir * p.speed * dt;
+          if (p.x <= 0) { p.x = 0; p.dir = 1; }
+          if (p.x + p.w >= canvas.width) { p.x = canvas.width - p.w; p.dir = -1; }
+        }
+      }
+
+      // Colisión solo al caer
+      if (player.vy > 0) {
+        for (const p of platforms) {
+          const withinX = player.x + player.r * 0.7 > p.x && player.x - player.r * 0.7 < p.x + p.w;
+          const hitTop = player.y + player.r >= p.y && player.y + player.r <= p.y + p.h + player.vy * dt + 6;
+          if (withinX && hitTop) {
+            player.y = p.y - player.r;
+            player.vy = player.jumpForce;
+            saveData.totalJumps += 1;
+            playTone(440, "triangle", 0.08, 0.07);
+            spawnParticles(player.x, p.y, skin.color);
+            break;
+          }
+        }
+      }
+
+      // Cámara hacia arriba
+      const cameraThreshold = canvas.height * 0.42;
+      if (player.y < cameraThreshold) {
+        const climb = cameraThreshold - player.y;
+        player.y = cameraThreshold;
+        score += Math.floor(climb * 0.25);
+        document.getElementById("hud-score").textContent = score;
+
+        for (const p of platforms) p.y += climb;
+        for (const t of trail) t.y += climb;
+        for (const pt of particles) pt.y += climb;
+
+        platforms = platforms.filter(p => p.y < canvas.height + 20);
+        while (platforms.length < 9) {
+          const highestY = Math.min(...platforms.map(p => p.y));
+          platforms.push(createPlatform(highestY - (78 + Math.random() * 18)));
+        }
+      }
+
+      // Partículas
+      for (const pt of particles) {
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+      }
+      particles = particles.filter(pt => pt.life > 0);
+
+      // Caída (Game Over)
+      if (player.y - player.r > canvas.height) {
+        endGame();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const skin = getCurrentSkin();
+
+      // Plataformas
+      for (const p of platforms) {
+        ctx.fillStyle = p.moving ? "#ff9f1c" : "#2b3964";
+        ctx.beginPath();
+        ctx.roundRect(p.x, p.y, p.w, p.h, 7);
+        ctx.fill();
+
+        ctx.fillStyle = p.moving ? "#ffd166" : "#4cc9f0";
+        ctx.fillRect(p.x + 6, p.y + 2, p.w - 12, 3);
+      }
+
+      // Estela
+      for (let i = 0; i < trail.length; i++) {
+        const t = trail[i];
+        if (t.alpha <= 0) continue;
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, player.r * (i / trail.length) * 0.85, 0, Math.PI * 2);
+        ctx.fillStyle = skin.glow;
+        ctx.globalAlpha = Math.max(0, t.alpha * 0.5);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+
+      // Partículas
+      for (const pt of particles) {
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = Math.max(0, pt.life * 2.5);
+        ctx.fillRect(pt.x - 2, pt.y - 2, 4, 4);
+      }
+      ctx.globalAlpha = 1;
+
+      // Bola
+      ctx.save();
+      ctx.shadowColor = skin.color;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = skin.color;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, player.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function endGame() {
+      playing = false;
+      playTone(180, "sawtooth", 0.25, 0.08);
+
+      const earnedCoins = Math.max(1, Math.floor(score / 40));
+      saveData.coins += earnedCoins;
+      if (score > saveData.bestScore) saveData.bestScore = score;
+      checkAchievements();
+      persist();
+
+      document.getElementById("go-score").textContent = score;
+      document.getElementById("go-best").textContent = saveData.bestScore;
+      document.getElementById("btn-save-score").disabled = score <= 0;
+      document.getElementById("btn-save-score").textContent = "Guardar";
+
+      showScreen("screen-gameover");
+      loadLeaderboard();
+    }
+
+    // --- NAVEGACIÓN ---
+    function showScreen(id) {
+      document.querySelectorAll(".overlay").forEach(el => el.classList.add("hidden"));
+      if (id) document.getElementById(id).classList.remove("hidden");
+    }
+
+    // --- TIENDA ---
+    function openShop() {
+      const list = document.getElementById("shop-list");
+      list.innerHTML = "";
+      SKINS.forEach(skin => {
+        const unlocked = saveData.unlockedSkins.includes(skin.id);
+        const equipped = saveData.equippedSkin === skin.id;
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="skin-preview" style="background:${skin.color}; box-shadow:0 0 12px ${skin.color};"></div>
+          <div class="card-info">
+            <div class="card-title">${skin.name}</div>
+            <div class="card-desc">${skin.desc}</div>
+          </div>
+          <button class="btn btn-small ${equipped ? 'btn-secondary' : 'btn-primary'}">
+            ${equipped ? "Equipado" : unlocked ? "Equipar" : skin.price + " 🪙"}
+          </button>
+        `;
+        card.querySelector("button").onclick = () => {
+          if (equipped) return;
+          if (unlocked) {
+            saveData.equippedSkin = skin.id;
+            persist();
+            openShop();
+          } else if (saveData.coins >= skin.price) {
+            saveData.coins -= skin.price;
+            saveData.unlockedSkins.push(skin.id);
+            saveData.equippedSkin = skin.id;
+            playTone(660, "sine", 0.15, 0.08);
+            persist();
+            openShop();
+          }
+        };
+        list.appendChild(card);
+      });
+      showScreen("screen-shop");
+    }
+
+    // --- LOGROS ---
+    function checkAchievements() {
+      ACHIEVEMENTS.forEach(ach => {
+        if (saveData.claimedAchievements.includes(ach.id)) return;
+        const current = saveData[ach.type] || 0;
+        if (current >= ach.target) {
+          saveData.claimedAchievements.push(ach.id);
+          saveData.coins += ach.reward;
+        }
+      });
+    }
+
+    function openAchievements() {
+      checkAchievements();
+      persist();
+      const list = document.getElementById("achievements-list");
+      list.innerHTML = "";
+      ACHIEVEMENTS.forEach(ach => {
+        const done = saveData.claimedAchievements.includes(ach.id);
+        const current = Math.min(ach.target, saveData[ach.type] || 0);
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <div class="card-info">
+            <div class="card-title">${done ? "✅" : "🔒"} ${ach.title}</div>
+            <div class="card-desc">${ach.desc} (${current}/${ach.target})</div>
+          </div>
+          <div class="pill" style="font-size:12px;">+${ach.reward} 🪙</div>
+        `;
+        list.appendChild(card);
+      });
+      showScreen("screen-achievements");
+    }
+
+    // --- FIREBASE LEADERBOARD ---
+    async function loadLeaderboard() {
+      const box = document.getElementById("leaderboard-list");
+      box.textContent = "Cargando...";
+      try {
+        const res = await fetch(`${DB_URL}/records.json?orderBy="puntos"&limitToLast=5`);
+        const data = await res.json();
+        if (!data) {
+          box.textContent = "Aún no hay récords.";
+          return;
+        }
+        const entries = Object.values(data)
+          .filter(item => item && typeof item.puntos === "number")
+          .sort((a, b) => b.puntos - a.puntos)
+          .slice(0, 5);
+
+        box.innerHTML = entries.map((r, idx) => `
+          <div class="rank-row">
+            <span>#${idx + 1} ${escapeHtml(r.nombre || "Jugador")}</span>
+            <strong>${r.puntos}</strong>
+          </div>
+        `).join("");
+      } catch (e) {
+        box.textContent = "Sin conexión al ranking.";
+      }
+    }
+
+    async function submitScore() {
+      const input = document.getElementById("player-name");
+      const btn = document.getElementById("btn-save-score");
+      const nombre = (input.value || "").trim().slice(0, 14);
+      if (!nombre || score <= 0) return;
+
+      btn.disabled = true;
+      btn.textContent = "...";
+      try {
+        await fetch(`${DB_URL}/records.json`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nombre, puntos: score, fecha: Date.now() })
+        });
+        btn.textContent = "¡Guardado!";
+        loadLeaderboard();
+      } catch (e) {
+        btn.disabled = false;
+        btn.textContent = "Reintentar";
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    updateCounters();
+  </script>
+</body>
+</html>
