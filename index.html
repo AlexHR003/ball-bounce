@@ -30,6 +30,19 @@
     }
     canvas { display: block; width: 100%; height: 100%; }
 
+    /* Moneda limpia sin emojis problemáticos */
+    .coin-dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #fff3a1, #ffb703 65%, #d97706 100%);
+      box-shadow: 0 0 8px rgba(255, 183, 3, 0.65);
+      vertical-align: middle;
+      margin-right: 5px;
+      margin-top: -2px;
+    }
+
     /* HUD */
     #hud {
       position: absolute;
@@ -43,13 +56,15 @@
       z-index: 5;
     }
     .pill {
-      background: rgba(13, 18, 36, 0.75);
+      background: rgba(13, 18, 36, 0.78);
       border: 1px solid rgba(255, 255, 255, 0.12);
       padding: 6px 12px;
       border-radius: 999px;
       font-weight: 700;
       font-size: 14px;
       backdrop-filter: blur(6px);
+      display: inline-flex;
+      align-items: center;
     }
 
     /* Pantallas superpuestas */
@@ -111,10 +126,13 @@
       margin: 6px 0;
       border: none;
       border-radius: 12px;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       cursor: pointer;
       transition: transform 0.1s, filter 0.15s;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
     }
     .btn:active { transform: scale(0.97); }
     .btn-primary {
@@ -211,7 +229,7 @@
 
     <div id="hud">
       <div class="pill"><span id="hud-score-label">Score</span>: <span id="hud-score">0</span></div>
-      <div class="pill">🪙 <span id="hud-coins">0</span></div>
+      <div class="pill"><span class="coin-dot"></span><span id="hud-coins">0</span></div>
     </div>
 
     <canvas id="canvas"></canvas>
@@ -222,7 +240,9 @@
       <p class="sub" id="menu-subtitle">Bounce from platform to platform and climb as high as you can</p>
       <div class="pill" style="margin-bottom: 18px;"><span id="menu-best-label">Best score</span>: <span id="menu-best">0</span></div>
       <button class="btn btn-primary" id="btn-play" onclick="startGame()">PLAY</button>
-      <button class="btn btn-secondary" id="btn-shop" onclick="openShop()">COLORS (<span id="menu-coins">0</span> 🪙)</button>
+      <button class="btn btn-secondary" id="btn-shop" onclick="openShop()">
+        <span id="btn-shop-label">COLORS</span>&nbsp;(<span class="coin-dot"></span><span id="menu-coins">0</span>)
+      </button>
       <button class="btn btn-secondary" id="btn-achievements" onclick="openAchievements()">ACHIEVEMENTS</button>
     </div>
 
@@ -276,8 +296,8 @@
         menuSubtitle: "Bounce from platform to platform and climb as high as you can",
         menuBest: "Best score",
         play: "PLAY",
-        colorsPrefix: "COLORS",
-        achievements: "ACHIEVEMENTS",
+        colorsLabel: "COLORS",
+        achievementsLabel: "ACHIEVEMENTS",
         shopTitle: "Colors",
         shopSubtitle: "Unlock styles for your ball and its trail",
         back: "BACK",
@@ -299,6 +319,8 @@
         menu: "MENU",
         equipped: "Equipped",
         equip: "Equip",
+        unlockedTag: "UNLOCKED",
+        lockedTag: "LOCKED",
         skins: {
           cyan: { name: "Neon Cyan", desc: "Balanced classic style" },
           pink: { name: "Electric Pink", desc: "Vibrant neon pink trail" },
@@ -318,8 +340,8 @@
         menuSubtitle: "Salta de plataforma en plataforma y llega lo más alto posible",
         menuBest: "Mejor marca",
         play: "JUGAR",
-        colorsPrefix: "COLORES",
-        achievements: "LOGROS",
+        colorsLabel: "COLORES",
+        achievementsLabel: "LOGROS",
         shopTitle: "Colores",
         shopSubtitle: "Desbloquea estilos para tu bola y su estela",
         back: "VOLVER",
@@ -341,6 +363,8 @@
         menu: "MENÚ",
         equipped: "Equipado",
         equip: "Equipar",
+        unlockedTag: "COMPLETADO",
+        lockedTag: "BLOQUEADO",
         skins: {
           cyan: { name: "Cian Neón", desc: "Estilo clásico equilibrado" },
           pink: { name: "Rosa Eléctrico", desc: "Estela vibrante en rosa neón" },
@@ -409,8 +433,9 @@
       document.getElementById("menu-subtitle").textContent = tr.menuSubtitle;
       document.getElementById("menu-best-label").textContent = tr.menuBest;
       document.getElementById("btn-play").textContent = tr.play;
-      document.getElementById("btn-shop").innerHTML = `${tr.colorsPrefix} (<span id="menu-coins">${saveData.coins}</span> 🪙)`;
-      document.getElementById("btn-achievements").textContent = tr.achievements;
+      document.getElementById("btn-shop-label").textContent = tr.colorsLabel;
+      document.getElementById("btn-achievements").textContent = tr.achievementsLabel;
+      updateCounters();
 
       document.getElementById("shop-title").textContent = tr.shopTitle;
       document.getElementById("shop-subtitle").textContent = tr.shopSubtitle;
@@ -732,17 +757,34 @@
 
         const card = document.createElement("div");
         card.className = "card";
-        card.innerHTML = `
-          <div class="skin-preview" style="background:${skin.color}; box-shadow:0 0 12px ${skin.color};"></div>
-          <div class="card-info">
-            <div class="card-title">${meta.name}</div>
-            <div class="card-desc">${meta.desc}</div>
-          </div>
-          <button class="btn btn-small ${equipped ? 'btn-secondary' : 'btn-primary'}">
-            ${equipped ? tr.equipped : unlocked ? tr.equip : skin.price + " 🪙"}
-          </button>
-        `;
-        card.querySelector("button").onclick = () => {
+
+        const preview = document.createElement("div");
+        preview.className = "skin-preview";
+        preview.style.background = skin.color;
+        preview.style.boxShadow = `0 0 12px ${skin.color}`;
+
+        const info = document.createElement("div");
+        info.className = "card-info";
+        const title = document.createElement("div");
+        title.className = "card-title";
+        title.textContent = meta.name;
+        const desc = document.createElement("div");
+        desc.className = "card-desc";
+        desc.textContent = meta.desc;
+        info.appendChild(title);
+        info.appendChild(desc);
+
+        const btn = document.createElement("button");
+        btn.className = `btn btn-small ${equipped ? "btn-secondary" : "btn-primary"}`;
+        if (equipped) {
+          btn.textContent = tr.equipped;
+        } else if (unlocked) {
+          btn.textContent = tr.equip;
+        } else {
+          btn.innerHTML = `<span class="coin-dot"></span>${skin.price}`;
+        }
+
+        btn.onclick = () => {
           if (equipped) return;
           if (unlocked) {
             saveData.equippedSkin = skin.id;
@@ -757,6 +799,10 @@
             openShop();
           }
         };
+
+        card.appendChild(preview);
+        card.appendChild(info);
+        card.appendChild(btn);
         list.appendChild(card);
       });
       showScreen("screen-shop");
@@ -784,15 +830,28 @@
         const done = saveData.claimedAchievements.includes(ach.id);
         const current = Math.min(ach.target, saveData[ach.type] || 0);
         const meta = tr.achievements[ach.id];
+
         const card = document.createElement("div");
         card.className = "card";
-        card.innerHTML = `
-          <div class="card-info">
-            <div class="card-title">${done ? "✅" : "🔒"} ${meta.title}</div>
-            <div class="card-desc">${meta.desc} (${current}/${ach.target})</div>
-          </div>
-          <div class="pill" style="font-size:12px;">+${ach.reward} 🪙</div>
-        `;
+
+        const info = document.createElement("div");
+        info.className = "card-info";
+        const title = document.createElement("div");
+        title.className = "card-title";
+        title.textContent = `${done ? "[OK]" : "[--]"} ${meta.title}`;
+        const desc = document.createElement("div");
+        desc.className = "card-desc";
+        desc.textContent = `${meta.desc} (${current}/${ach.target})`;
+        info.appendChild(title);
+        info.appendChild(desc);
+
+        const reward = document.createElement("div");
+        reward.className = "pill";
+        reward.style.fontSize = "12px";
+        reward.innerHTML = `+${ach.reward}&nbsp;<span class="coin-dot" style="margin-right:0; margin-left:2px;"></span>`;
+
+        card.appendChild(info);
+        card.appendChild(reward);
         list.appendChild(card);
       });
       showScreen("screen-achievements");
@@ -853,8 +912,8 @@
       return String(str).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
     }
 
-    updateCounters();
     applyLanguage();
   </script>
 </body>
+</html>
 </html>
